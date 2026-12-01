@@ -1,0 +1,62 @@
+# moonseekzst
+
+Seekable Zstandard 文件读写和原文字节区间提取库，面向大型日志与二进制归档。打开归档时读取尾部与索引，随后按原文偏移定位命中的独立压缩帧。核心库与帧编解码均为 MoonBit。原生命令行的本地文件适配使用标准文件 I/O。
+
+## 用法
+
+发布后可在另一模块运行 `moon add Sakuraqwq1/moonseekzst@0.1.0`。在源码目录可直接构建本模块，依赖为 `gaato/zstd@0.6.0`。
+
+在调用方的 MoonBit 包中将 `Sakuraqwq1/moonseekzst` 导入为 `@seek`。
+
+```moonbit
+fn demo(input : Bytes) -> Bytes raise @seek.ArchiveError {
+  let packed = @seek.compress(input, frame_size=1024, checksums=true)
+  let archive = @seek.Archive::open(@seek.Source::from_bytes(packed))
+  archive.read_range(0L, input.length().min(32))
+}
+```
+
+- `compress` 写出内存归档。`write_archive` 从 `Source` 按帧读取，逐帧写给调用方提供的 sink，末尾写 Seek Table。source 和 sink 由调用方管理。
+- `Source::new` 接收 `Int64` 文件大小和精确读取回调。一次操作内，数据源应保持内容稳定。
+- `Archive::open` 支持有或无校验和的索引。`frame_count`、`plain_size`、`has_checksums` 和 `frame` 可查询索引。
+- `read_range` 的起点是零基 `Int64` 原文偏移，长度用 `Int32`。读取时检查单帧边界、输出上限、实际解压长度和索引校验和。样机的 `Archive::extract` 仍可传入自定义解码器。
+- 写入默认每帧 1 MiB，可指定 1 字节至 32 MiB。索引默认最多 100 万项，读取默认每个命中帧的压缩和解压长度各不超过 64 MiB。内存归档与每次提取受 MoonBit `Bytes` 长度限制。
+
+## 本地文件 CLI
+
+```powershell
+moon run --target native cmd/moonseekzst -- pack app.log app.zst 1024
+moon run --target native cmd/moonseekzst -- info app.zst
+moon run --target native cmd/moonseekzst -- extract app.zst 1001 91 slice.bin --trace-reads
+```
+
+`pack` 默认写索引校验和，末尾可传 `--no-checksum`。CLI 使用 64 位文件寻址，`--trace-reads` 输出压缩偏移和实际读取长度。输出路径需可新建。输入和输出文件名支持空格，Windows 复跑覆盖了中文文件名。
+
+## 干净环境验收
+
+需要 MoonBit、Python 3.9+ 和 Zstd CLI。实测版本见 [DEPENDENCIES.md](DEPENDENCIES.md)。使用验证包时，在模块目录运行：
+
+```powershell
+$support = (Resolve-Path ../test-support).Path
+python tools/acceptance.py --support $support --dependency-dir "$support/dependency-recovery" --work-dir "$env:TEMP/moonseekzst-acceptance"
+```
+
+离线流程核对三个 Mooncakes 原包的 SHA-256，并建立一次性的 MoonBit 工作区。如果没有现成的参考工具，脚本用 PATH 上的 GCC 从随包提供的 Zstd v1.5.7 源码构建。也可用 `--moon`、`--zstd`、`--reference-tool` 指定工具位置。有网络的环境可省去 `--dependency-dir`，按模块声明解析依赖。
+
+验收读取既有样本与清单，把构建、命令及结果写入 `--work-dir` 下独立目录。查阅其中的 `acceptance-results.json` 获取完整命令、字节对比哈希、负例失败阶段和真实文件读取记录。
+
+### v0.1.0 实测 · 2026-12-01
+
+| 验证 | native | wasm-gc |
+|---|---:|---:|
+| 核心单测 | 13/13 | 13/13 |
+| 官方归档 → 正式库 | 7/7 切片 | 7/7 切片 |
+| 正式库 → 官方 Seekable 跨帧提取 | 91 字节一致 | 91 字节一致 |
+| 正式库 → 普通 `zstd -dc` | 5,767 字节一致 | 5,767 字节一致 |
+| 损坏归档 | 6 项打开拒绝、2 项读取拒绝 | 6 项打开拒绝、2 项读取拒绝 |
+
+读取负例都先成功打开，再请求原文 `[1024, 2048)`。第 7 项报告索引声明 1,025 字节，实际解压出 1,024 字节。第 8 项报告第二帧的索引校验和失败。
+
+原生 CLI 对三帧归档提取 `[1040, 1072)` 时，实际文件读取为 `(1797, 9)`、`(1765, 32)`、`(592, 592)`。三个元组依次是尾部、表头与表项、命中的第二帧。跨帧提取 `[997, 1074)` 只多读一个命中帧。每组结果均与原文逐字节相同。
+
+参见 [版本记录](CHANGELOG.md)、[许可证](LICENSE) 和 [第三方来源](DEPENDENCIES.md)。

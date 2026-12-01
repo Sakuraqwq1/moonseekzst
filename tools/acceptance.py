@@ -1,0 +1,333 @@
+"""Run the release candidate against the supplied MoonBit and upstream fixtures."""
+
+import argparse
+from base64 import b64decode, b64encode
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import mkdtemp
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGETS = ("native", "wasm-gc")
+PACKAGE = "Sakuraqwq1/moonseekzst"
+DEPENDENCIES = {
+    "codec-0.1.1": "fd1d051aab08e8cdd180b943ae8e54900dc232d9c17ebef9c02486d19f63ecab",
+    "codec_bytes-0.1.2": "71d254a3dde6c4659b32a43b34400c34fab60f5609da90e72007805a7b8eed37",
+    "zstd-0.6.0": "b97cd3b8c59226ab53cb6531dda05b2e4a421ab7d174cf86ae69f551a2f8aeef",
+}
+OPEN_ERRORS = {
+    1: "InvalidIndex: wrong footer magic",
+    2: "InvalidIndex: wrong footer magic",
+    3: "InvalidIndex: invalid seek-table frame header",
+    4: "InvalidIndex: reserved descriptor bits are set",
+    5: "InvalidIndex: invalid seek-table frame header",
+    6: "InvalidFrame: frame 2: compressed size exceeds the data area or is too small",
+}
+READ_ERRORS = {
+    7: "InvalidFrame: frame 1: decoded size disagrees with the index: expected 1025, got 1024",
+    8: "ChecksumMismatch: frame 1: seek-table checksum failed",
+}
+
+
+def equal(actual, expected, label):
+    if actual != expected:
+        raise AssertionError(f"{label}: expected {expected!r}, got {actual!r}")
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def read_checked(path, expected_hash):
+    data = path.read_bytes()
+    equal(sha256(data).hexdigest(), expected_hash, str(path))
+    return data
+
+
+def offline_project(work, downloads):
+    source = work / "source"
+    ignored = shutil.ignore_patterns("_build", ".mooncakes", ".git", "__pycache__")
+
+    def skip(directory, names):
+        exclusions = ignored(directory, names)
+        if Path(directory) == work.parent:
+            exclusions.add(work.name)
+        return exclusions
+
+    shutil.copytree(ROOT, source, ignore=skip)
+    members = ["source"]
+    for stem, digest in DEPENDENCIES.items():
+        package = downloads / f"{stem}.zip"
+        read_checked(package, digest)
+        member = f"dependencies/{stem}"
+        with ZipFile(package) as published:
+            published.extractall(work / member)
+        members.append(member)
+    (work / "moon.work").write_text(f"members = {json.dumps(members)}\n", encoding="utf-8")
+    return source
+
+
+class Acceptance:
+    def __init__(self, options, work):
+        self.work = work
+        self.project = offline_project(work, options.dependency_dir) if options.dependency_dir else ROOT
+        self.moon = shutil.which(options.moon)
+        self.zstd = shutil.which(options.zstd)
+        if not self.moon or not self.zstd:
+            raise FileNotFoundError("moon and zstd must be available")
+        self.moon = Path(self.moon).resolve()
+        self.env = os.environ.copy()
+        self.env.setdefault("RUST_LOG", "warn")
+        if Path(options.moon).is_file():
+            self.env["MOON_HOME"] = str(self.moon.parent.parent)
+            self.env["PATH"] = str(self.moon.parent) + os.pathsep + self.env.get("PATH", "")
+        self.reference = options.support / "reference-fixtures"
+        self.negative = options.support / "negative-fixtures"
+        exe = "reference-tool.exe" if os.name == "nt" else "reference-tool"
+        self.reference_tool = options.reference_tool or self.reference / "_build" / exe
+        self.results = {"commands": [], "unit_tests": [], "comparisons": [], "negative_cases": [], "file_reads": []}
+
+    def run(self, *args, expect_failure=False, cwd=None):
+        command = [str(arg) for arg in args]
+        record = {"argv": command, "cwd": str(cwd or self.project)}
+        self.results["commands"].append(record)
+        result = subprocess.run(
+            command, cwd=cwd or self.project, env=self.env, capture_output=True, timeout=240,
+        )
+        record["returncode"] = result.returncode
+        if expect_failure != (result.returncode != 0):
+            raise RuntimeError(
+                f"Unexpected command outcome for {command[:8]}: {result.returncode}\n"
+                + (result.stderr + result.stdout).decode("utf-8", errors="replace")
+            )
+        return result
+
+    def prepare_reference_tool(self, requested):
+        if self.reference_tool.is_file():
+            return
+        if requested is not None:
+            raise FileNotFoundError(self.reference_tool)
+        build = self.work / "reference-build"
+        inputs = build / "_build"
+        inputs.mkdir(parents=True)
+        for name in ("generate.py", "reference_tool.c"):
+            shutil.copyfile(self.reference / name, build / name)
+        source = "zstd-v1.5.7.zip"
+        shutil.copyfile(self.reference / "_build" / source, inputs / source)
+        result = self.run(
+            sys.executable, "-B", "-c",
+            "import json, generate; generate.build_reference_tool(); print(json.dumps(generate.COMMANDS))",
+            cwd=build,
+        )
+        self.results["reference_build"] = json.loads(result.stdout)
+        self.reference_tool = inputs / self.reference_tool.name
+        if not self.reference_tool.is_file():
+            raise FileNotFoundError(self.reference_tool)
+
+    def moon_command(self, action, target, *args):
+        return (
+            self.moon, "-C", self.project, action, "--target", target,
+            "--target-dir", self.work / "build", *args,
+        )
+
+    def test(self, target):
+        result = self.run(*self.moon_command("test", target, "-p", PACKAGE))
+        output = result.stdout.decode(errors="replace")
+        matched = re.search(r"Total tests: (\d+), passed: (\d+), failed: (\d+)", output)
+        if not matched:
+            raise AssertionError(f"Missing {target} test summary: {output}")
+        total, passed, failed = (int(value) for value in matched.groups())
+        equal((passed, failed), (total, 0), f"{target} unit test summary")
+        if total == 0:
+            raise AssertionError(f"No {target} tests ran")
+        self.results["unit_tests"].append(dict(target=target, total=total, passed=passed, failed=failed))
+        print(f"{target}: {matched[0]}", flush=True)
+
+    def driver(self, target, action, data, *args):
+        result = self.run(*self.moon_command(
+            "run", target, "tools/fixture_driver", "--", action,
+            b64encode(data).decode("ascii"), *args,
+        ))
+        return result.stdout.decode("utf-8").strip()
+
+    def successful_bytes(self, output, stage):
+        prefix = f"OK {stage} "
+        if not output.startswith(prefix):
+            raise ValueError(f"Expected successful {stage}: {output}")
+        return b64decode(output[len(prefix):], validate=True)
+
+    def compare(self, actual, expected, **details):
+        if actual != expected:
+            raise AssertionError(f"Byte mismatch: {details} ({len(actual)} vs {len(expected)})")
+        self.results["comparisons"].append(dict(
+            **details, bytes=len(actual), sha256=sha256(actual).hexdigest()
+        ))
+
+    def upstream_interop(self, target, cases):
+        samples = self.reference / "samples"
+        inputs = []
+        for case in cases:
+            archive = read_checked(samples / case["archive"], case["archive_sha256"])
+            raw = read_checked(samples / case["source"], case["source_sha256"])
+            inputs.append(raw)
+            for item in case["verified_ranges"]:
+                offset, length = item["offset"], item["length"]
+                expected = read_checked(samples / item["expected"], item["sha256"])
+                equal(expected, raw[offset:offset + length], item["label"])
+                reported = self.driver(target, "read", archive, offset, length)
+                self.compare(self.successful_bytes(reported, "read"), expected,
+                             target=target, direction="upstream-to-library",
+                             case=case["archive"], offset=offset, length=length)
+
+        raw = b"".join(inputs)
+        packed = self.successful_bytes(self.driver(target, "pack", raw, 1024), "pack")
+        archive = self.work / f"library-{target}.zst"
+        archive.write_bytes(packed)
+        output = self.work / f"upstream-range-{target}.bin"
+        offset, length = 997, 91
+        self.run(self.reference_tool, "range", archive, output, offset, length)
+        self.compare(output.read_bytes(), raw[offset:offset + length],
+                     target=target, direction="library-to-upstream", offset=offset, length=length)
+        self.compare(self.run(self.zstd, "-dc", archive).stdout, raw,
+                     target=target, direction="library-to-standard-zstd")
+        print(f"{target}: 7 upstream ranges, 1 reverse upstream range and 1 full zstd decode passed", flush=True)
+
+    def negative_fixtures(self, target, cases):
+        for case in cases:
+            case_id = case["id"]
+            data = read_checked(self.negative / "samples" / case["file"], case["sha256"])
+            phase = case["expected_behavior"]["phase"]
+            opened = self.driver(target, "open", data)
+            if phase == "open":
+                expected = OPEN_ERRORS[case_id]
+                equal(opened, f"ERROR open {expected}", case["file"])
+            else:
+                expected = READ_ERRORS[case_id]
+                equal(opened, "OK open", f"{case['file']} must open first")
+                trigger = case["trigger"]
+                equal((trigger["offset"], trigger["length"]), (1024, 1024), case["file"])
+                actual = self.driver(target, "read", data, trigger["offset"], trigger["length"])
+                equal(actual, f"ERROR read {expected}", case["file"])
+            self.results["negative_cases"].append(dict(
+                target=target, id=case_id, file=case["file"], phase=phase, error=expected,
+            ))
+        print(f"{target}: 8 negative cases passed (6 open, 2 read)", flush=True)
+
+    def file_cli(self, case, negatives):
+        samples = self.reference / "samples"
+        archive = samples / case["archive"]
+        raw = read_checked(samples / case["source"], case["source_sha256"])
+        sizes = [frame["compressed_bytes"] for frame in case["frames"]]
+        table_offset = sum(sizes)
+        indexed_length = 8 + len(sizes) * 8
+        index_reads = [(table_offset + indexed_length, 9), (table_offset, indexed_length)]
+        command = self.moon_command("run", "native", "cmd/moonseekzst", "--")
+
+        def assert_reads(result, expected, action):
+            reads = [
+                [int(value) for value in line.split()[1:]]
+                for line in result.stdout.decode("utf-8").splitlines()
+                if line.startswith("read ")
+            ]
+            equal(reads, [list(item) for item in expected], action)
+            self.results["file_reads"].append(dict(action=action, reads=reads))
+
+        info = self.run(*command, "info", archive, "--trace-reads")
+        assert_reads(info, index_reads, "info")
+        if f"frames 3 plain_bytes {len(raw)} checksums false".encode() not in info.stdout:
+            raise AssertionError(f"Wrong info output: {info.stdout!r}")
+
+        for offset, length, hit_reads in (
+            (1040, 32, [(sizes[0], sizes[1])]),
+            (997, 77, [(0, sizes[0]), (sizes[0], sizes[1])]),
+        ):
+            output = self.work / f"file-range-{offset}.bin"
+            result = self.run(*command, "extract", archive, offset, length, output, "--trace-reads")
+            assert_reads(result, index_reads + hit_reads, f"extract {offset} {length}")
+            self.compare(output.read_bytes(), raw[offset:offset + length],
+                         target="native", direction="file-cli-extract", offset=offset, length=length)
+
+        source = self.work / "本地 输入.bin"
+        source.write_bytes(raw)
+        for mode, extra in (("checksum", ()), ("plain", ("--no-checksum",))):
+            output = self.work / f"本地 {mode}.zst"
+            self.run(*command, "pack", source, output, 1024, *extra)
+            info = self.run(*command, "info", output)
+            condition = "true" if mode == "checksum" else "false"
+            if f"frames 3 plain_bytes {len(raw)} checksums {condition}".encode() not in info.stdout:
+                raise AssertionError(f"Wrong {mode} info output: {info.stdout!r}")
+            self.compare(self.run(self.zstd, "-dc", output).stdout, raw,
+                         target="native", direction="file-cli-to-standard-zstd", mode=mode)
+            existing = output.read_bytes()
+            self.run(*command, "pack", source, output, expect_failure=True)
+            equal(output.read_bytes(), existing, "pack preserves existing output")
+
+        bad_output = self.work / "failed-pack.zst"
+        failed = self.run(*command, "pack", source, bad_output, 0, expect_failure=True)
+        if b"LimitExceeded" not in failed.stderr or bad_output.exists():
+            raise AssertionError("Failed pack must report the frame limit and clean up output")
+        for damaged in negatives:
+            case_id = damaged["id"]
+            if case_id not in READ_ERRORS:
+                continue
+            archive = self.negative / "samples" / damaged["file"]
+            self.run(*command, "info", archive)
+            output = self.work / f"failed-extract-{case_id}.bin"
+            failed = self.run(*command, "extract", archive, 1024, 1024, output, expect_failure=True)
+            equal(failed.stderr.decode("utf-8").strip(),
+                  f"read: {READ_ERRORS[case_id]}", damaged["file"])
+            if output.exists():
+                raise AssertionError(f"Failed extract created {output}")
+        print("native file CLI: pack/info/extract, two checksum modes, and exact file reads passed", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--support", type=Path, required=True)
+    parser.add_argument("--work-dir", type=Path, required=True)
+    parser.add_argument("--moon", default="moon")
+    parser.add_argument("--zstd", default="zstd")
+    parser.add_argument("--dependency-dir", type=Path)
+    parser.add_argument("--reference-tool", type=Path)
+    args = parser.parse_args()
+    for attr in ("support", "work_dir", "dependency_dir", "reference_tool"):
+        if (path := getattr(args, attr)) is not None:
+            setattr(args, attr, path.resolve())
+    args.work_dir.mkdir(parents=True, exist_ok=True)
+    work = Path(mkdtemp(prefix="moonseekzst-", dir=args.work_dir))
+    print(f"Acceptance output: {work}", flush=True)
+    acceptance = Acceptance(args, work)
+    try:
+        for key, tools in (
+            ("moon", (acceptance.moon, "version")),
+            ("moonc", (acceptance.moon.with_name("moonc" + acceptance.moon.suffix), "-v")),
+            ("zstd", (acceptance.zstd, "--version")),
+        ):
+            text = acceptance.run(*tools).stdout.decode().strip()
+            acceptance.results[key] = text
+            print(text, flush=True)
+        positives = read_json(acceptance.reference / "manifest.json")["cases"]
+        negatives = read_json(acceptance.negative / "manifest.json")["cases"]
+        equal(sum(len(case["verified_ranges"]) for case in positives), 7, "positive range count")
+        equal(sorted(case["id"] for case in negatives), list(range(1, 9)), "negative case ids")
+        acceptance.prepare_reference_tool(args.reference_tool)
+        for target in TARGETS:
+            acceptance.test(target)
+            acceptance.upstream_interop(target, positives)
+            acceptance.negative_fixtures(target, negatives)
+        file_case = next(case for case in positives if case["archive"] == "multi-no-checksum.zst")
+        acceptance.file_cli(file_case, negatives)
+    finally:
+        (work / "acceptance-results.json").write_text(
+            json.dumps(acceptance.results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+
+if __name__ == "__main__":
+    main()

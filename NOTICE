@@ -1,0 +1,8 @@
+moonseekzst
+Copyright 2026 moonseekzst contributors
+
+This module implements the Zstandard Seekable Format and the low 32 bits of
+XXH64 from their published specifications. It uses gaato/zstd for frame
+compression and decompression. See DEPENDENCIES.md for upstream sources,
+versions and the verification bundle's licensing and provenance.
+

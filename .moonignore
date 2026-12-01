@@ -1,0 +1,11 @@
+!/.moonignore
+/.mooncakes/
+/_build/
+/cmd/prototype/
+/repro/
+/tools/verify.py
+/SUBMISSION-DRAFT.md
+/SUBMISSION.md
+/VERIFICATION.md
+**/__pycache__/
+

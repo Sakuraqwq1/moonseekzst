@@ -1,0 +1,10 @@
+import {
+  "Sakuraqwq1/moonseekzst" @seek,
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+supported_targets = "+native+wasm-gc"
+
+pkgtype(kind: "executable")

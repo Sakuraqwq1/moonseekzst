@@ -1,0 +1,6 @@
+import {
+  "gaato/zstd",
+  "moonbitlang/core/buffer",
+}
+
+supported_targets = "+native+wasm-gc"
