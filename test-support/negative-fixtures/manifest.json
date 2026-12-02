@@ -1,0 +1,271 @@
+{
+  "format": {
+    "name": "Seekable Zstd negative fixtures",
+    "specification": "https://github.com/facebook/zstd/blob/dev/contrib/seekable_format/zstd_seekable_compression_format.md",
+    "specification_version": "0.1.0",
+    "byte_order": "little-endian",
+    "offset_convention": "zero-based; end_exclusive is excluded"
+  },
+  "generator": {
+    "command": "python generate.py",
+    "python": "3.9+",
+    "dependencies": "Python standard library only",
+    "reference_directory": "../reference-fixtures"
+  },
+  "cases": [
+    {
+      "id": 1,
+      "file": "01-truncated-end.zst",
+      "kind": "truncated_end",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "file_end",
+        "operation": "remove_last_byte",
+        "offset": 1805,
+        "length": 1,
+        "end_exclusive": 1806,
+        "original_hex": "8f",
+        "mutated_hex": "",
+        "removed_bytes": 1
+      },
+      "expected_behavior": {
+        "phase": "open",
+        "observable": "打开时拒绝：文件末尾不含完整的 9 字节 Seek Table Footer。"
+      },
+      "archive_bytes": 1805,
+      "sha256": "5478aa2a4c0963f4e67227554088107db9629c3eea6d0f0ccb90d2a9bc484f91"
+    },
+    {
+      "id": 2,
+      "file": "02-bad-footer-magic.zst",
+      "kind": "bad_seekable_footer_magic",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "Seekable_Magic_Number",
+        "operation": "xor_last_byte_with_0x01",
+        "offset": 1805,
+        "length": 1,
+        "end_exclusive": 1806,
+        "original_hex": "8f",
+        "mutated_hex": "8e",
+        "magic_offset": 1802
+      },
+      "expected_behavior": {
+        "phase": "open",
+        "observable": "打开时拒绝：尾部 Seekable_Magic_Number 不再是 0x8F92EAB1。"
+      },
+      "archive_bytes": 1806,
+      "sha256": "47803afa8c2b4c276dbf0dec90ac98dcd697c1f364a25bc11160d5ff10cae24c"
+    },
+    {
+      "id": 3,
+      "file": "03-bad-seek-table-skippable-magic.zst",
+      "kind": "bad_seek_table_skippable_magic",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "Skippable_Magic_Number",
+        "operation": "xor_first_byte_with_0x01",
+        "offset": 1765,
+        "length": 1,
+        "end_exclusive": 1766,
+        "original_hex": "5e",
+        "mutated_hex": "5f",
+        "seek_table_offset": 1765
+      },
+      "expected_behavior": {
+        "phase": "open",
+        "observable": "打开时拒绝：索引帧起始标识不再是 0x184D2A5E。"
+      },
+      "archive_bytes": 1806,
+      "sha256": "579b7ac3e1d295f7e15a23048cf39e7487ba35c785581fa18a5f4f93656efa4f"
+    },
+    {
+      "id": 4,
+      "file": "04-reserved-bit-set.zst",
+      "kind": "nonzero_reserved_bits",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "Seek_Table_Descriptor.Reserved_Bits",
+        "operation": "set_bit_2",
+        "offset": 1801,
+        "length": 1,
+        "end_exclusive": 1802,
+        "original_hex": "00",
+        "mutated_hex": "04",
+        "reserved_mask": "0x7c"
+      },
+      "expected_behavior": {
+        "phase": "open",
+        "observable": "打开时拒绝：规范要求为 0 的 Reserved_Bits 中含非零位。"
+      },
+      "archive_bytes": 1806,
+      "sha256": "73bf20ebff490062091b74f672900759c591415e644e52b3b0d88dd79fd6661d"
+    },
+    {
+      "id": 5,
+      "file": "05-frame-count-mismatch.zst",
+      "kind": "frame_count_mismatch",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "Number_Of_Frames",
+        "operation": "decrement_u32",
+        "offset": 1797,
+        "length": 4,
+        "end_exclusive": 1801,
+        "original_hex": "03000000",
+        "mutated_hex": "02000000",
+        "declared_frame_count": 2,
+        "actual_index_entries": 3
+      },
+      "expected_behavior": {
+        "phase": "open",
+        "observable": "打开时拒绝：尾部声明 2 帧，但索引区域实际保留 3 条记录，帧头位置随之不一致。"
+      },
+      "archive_bytes": 1806,
+      "sha256": "8976eecec1e4d75e74df0154bbba1654f8ca1c77d32e306994984d4f34df9512"
+    },
+    {
+      "id": 6,
+      "file": "06-compressed-size-mismatch.zst",
+      "kind": "compressed_size_cumulative_mismatch",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "Seek_Table_Entries[0].Compressed_Size",
+        "operation": "increment_u32",
+        "offset": 1773,
+        "length": 4,
+        "end_exclusive": 1777,
+        "original_hex": "50020000",
+        "mutated_hex": "51020000",
+        "frame_index": 0,
+        "declared_compressed_size": 593,
+        "actual_compressed_size": 592,
+        "cumulative_compressed_size": 1766,
+        "seek_table_offset": 1765
+      },
+      "expected_behavior": {
+        "phase": "open",
+        "observable": "打开时拒绝：压缩帧长度累计值比索引起点多 1 字节。",
+        "required_check": "校验 sum(Compressed_Size) == seek_table_offset。"
+      },
+      "archive_bytes": 1806,
+      "sha256": "4b0f9163327d6ee4e5bfd28d028298bce3250f3ae5b987cf1785a6eb984d6c67"
+    },
+    {
+      "id": 7,
+      "file": "07-decompressed-size-mismatch.zst",
+      "kind": "decompressed_size_mismatch",
+      "source": {
+        "archive": "samples/multi-no-checksum.zst",
+        "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+        "plaintext": "samples/multi-no-checksum.bin",
+        "plaintext_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c"
+      },
+      "modification": {
+        "field": "Seek_Table_Entries[1].Decompressed_Size",
+        "operation": "increment_u32",
+        "offset": 1785,
+        "length": 4,
+        "end_exclusive": 1789,
+        "original_hex": "00040000",
+        "mutated_hex": "01040000",
+        "frame_index": 1,
+        "declared_decompressed_size": 1025,
+        "actual_decompressed_size": 1024
+      },
+      "trigger": {
+        "plaintext": "samples/multi-no-checksum.bin",
+        "offset": 1024,
+        "length": 1024,
+        "end_exclusive": 2048,
+        "frame_index": 1,
+        "original_range_sha256": "31bb281a8cdfbcbe6e9ef3eef41c1f43186c6501a9b57021ae95b72c7d339cbe",
+        "requirement": "必须完整读取该区间并处理到目标 Zstd 帧尾；只读取区间前缀不足以触发检查。"
+      },
+      "expected_behavior": {
+        "phase": "read",
+        "observable": "读取目标原文字节区间并到帧尾时报告解压长度不一致：索引声明 1025 字节，实际产生 1024 字节。",
+        "required_check": "在目标帧结束时比较实际输出字节数与索引 Decompressed_Size。"
+      },
+      "archive_bytes": 1806,
+      "sha256": "b6c79c8fb9fda17e7bcb300b979416b86fae2bd332178c3841ba93db3ec83f72"
+    },
+    {
+      "id": 8,
+      "file": "08-index-checksum-mismatch.zst",
+      "kind": "index_checksum_mismatch",
+      "source": {
+        "archive": "samples/short-tail-checksum.zst",
+        "archive_sha256": "940ed2302befbb2f1b3c4fff3d8c01175357c48e19cafff79c30047ff2079f66",
+        "plaintext": "samples/short-tail-checksum.bin",
+        "plaintext_sha256": "987d363aebd841a2b2a3c43cc9f3357060b45a230d22e7d26667d3d4800094d7"
+      },
+      "modification": {
+        "field": "Seek_Table_Entries[1].Checksum",
+        "operation": "xor_first_byte_with_0x01",
+        "offset": 1240,
+        "length": 4,
+        "end_exclusive": 1244,
+        "original_hex": "270b3d1b",
+        "mutated_hex": "260b3d1b",
+        "frame_index": 1,
+        "original_checksum": "0x1b3d0b27",
+        "mutated_checksum": "0x1b3d0b26",
+        "checksum_algorithm": "XXH64(uncompressed frame, seed=0) 的低 32 位，小端存储"
+      },
+      "trigger": {
+        "plaintext": "samples/short-tail-checksum.bin",
+        "offset": 1024,
+        "length": 1024,
+        "end_exclusive": 2048,
+        "frame_index": 1,
+        "original_range_sha256": "31bb281a8cdfbcbe6e9ef3eef41c1f43186c6501a9b57021ae95b72c7d339cbe",
+        "requirement": "必须完整读取该区间并处理到目标 Zstd 帧尾；只读取区间前缀不足以触发检查。"
+      },
+      "expected_behavior": {
+        "phase": "read",
+        "observable": "读取目标原文字节区间并到帧尾时报告索引校验和失败；不得返回校验通过。",
+        "required_check": "对目标帧全部解压输出计算 XXH64，比较低 32 位与被修改的索引 Checksum。"
+      },
+      "archive_bytes": 1265,
+      "sha256": "61e13273138487bd41f1c9a191c991087399485eee56fcd1608e5ce6cf3837df"
+    }
+  ],
+  "generator_verification": {
+    "reference_sha256_checked": true,
+    "reference_seek_tables_checked": true,
+    "single_fault_byte_differences_checked": true,
+    "written_sample_sha256_checked": true,
+    "moonbit_behavior_checked": false
+  }
+}

@@ -34,14 +34,13 @@ moon run --target native cmd/moonseekzst -- extract app.zst 1001 91 slice.bin --
 
 ## 干净环境验收
 
-需要 MoonBit、Python 3.9+ 和 Zstd CLI。实测版本见 [DEPENDENCIES.md](DEPENDENCIES.md)。使用验证包时，在模块目录运行：
+从 GitHub 检出仓库。需要 MoonBit、Python 3.9+、GCC 和 Zstd CLI。实测版本见 [DEPENDENCIES.md](DEPENDENCIES.md)。在仓库根目录运行：
 
 ```powershell
-$support = (Resolve-Path ../test-support).Path
-python tools/acceptance.py --support $support --dependency-dir "$support/dependency-recovery" --work-dir "$env:TEMP/moonseekzst-acceptance"
+python tools/acceptance.py --work-dir "$env:TEMP/moonseekzst-acceptance"
 ```
 
-离线流程核对三个 Mooncakes 原包的 SHA-256，并建立一次性的 MoonBit 工作区。如果没有现成的参考工具，脚本用 PATH 上的 GCC 从随包提供的 Zstd v1.5.7 源码构建。也可用 `--moon`、`--zstd`、`--reference-tool` 指定工具位置。有网络的环境可省去 `--dependency-dir`，按模块声明解析依赖。
+脚本读取仓库的 `test-support`。默认下载并校验 Zstd v1.5.7 官方源码，再用 GCC 构建参考工具。可用 `--reference-tool` 复用已构建的工具，用 `--moon`、`--zstd` 指定工具位置。已有发布原包的离线环境可传 `--dependency-dir`，脚本会核对原包 SHA-256。
 
 验收读取既有样本与清单，把构建、命令及结果写入 `--work-dir` 下独立目录。查阅其中的 `acceptance-results.json` 获取完整命令、字节对比哈希、负例失败阶段和真实文件读取记录。
 

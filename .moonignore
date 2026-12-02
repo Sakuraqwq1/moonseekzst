@@ -3,6 +3,7 @@
 /_build/
 /cmd/prototype/
 /repro/
+/test-support/
 /tools/verify.py
 /SUBMISSION-DRAFT.md
 /SUBMISSION.md

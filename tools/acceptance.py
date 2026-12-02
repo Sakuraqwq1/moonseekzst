@@ -119,7 +119,9 @@ class Acceptance:
         for name in ("generate.py", "reference_tool.c"):
             shutil.copyfile(self.reference / name, build / name)
         source = "zstd-v1.5.7.zip"
-        shutil.copyfile(self.reference / "_build" / source, inputs / source)
+        cached = self.reference / "_build" / source
+        if cached.is_file():
+            shutil.copyfile(cached, inputs / source)
         result = self.run(
             sys.executable, "-B", "-c",
             "import json, generate; generate.build_reference_tool(); print(json.dumps(generate.COMMANDS))",
@@ -289,7 +291,7 @@ class Acceptance:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--support", type=Path, required=True)
+    parser.add_argument("--support", type=Path, default=ROOT / "test-support")
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--moon", default="moon")
     parser.add_argument("--zstd", default="zstd")

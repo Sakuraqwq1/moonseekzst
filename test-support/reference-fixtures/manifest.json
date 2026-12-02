@@ -1,0 +1,124 @@
+{
+  "upstream": "https://github.com/meta/zstd/releases/tag/v1.5.7",
+  "source_zip": "https://codeload.github.com/meta/zstd/zip/refs/tags/v1.5.7",
+  "source_zip_sha256": "7897bc5d620580d9b7cd3539c44b59d78f3657d33663fe97a145e07b4ebd69a4",
+  "compiler": "gcc (GCC) 16.1.0",
+  "standard_cli": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
+  "maximum_frame_bytes": 1024,
+  "compression_level": 3,
+  "cases": [
+    {
+      "archive": "single-no-checksum.zst",
+      "archive_sha256": "ce737cd3c051a4e38fc938fbaf1877b68191d26243023d3023465c82ffec3c77",
+      "source": "single-no-checksum.bin",
+      "source_bytes": 731,
+      "source_sha256": "88cdb1626df0b749732b6c2af19ff4352207d2c5ba46d9c23627b82f84c2c23f",
+      "checksum": false,
+      "frames": [
+        {
+          "compressed_bytes": 557,
+          "decompressed_bytes": 731
+        }
+      ],
+      "verified_ranges": [
+        {
+          "label": "inside",
+          "offset": 117,
+          "length": 43,
+          "expected": "single-no-checksum.inside.expected.bin",
+          "sha256": "c43fc0ad698ea9ab6466747400f3fba768095fa2967a3ec849e37dcaad58c609"
+        },
+        {
+          "label": "tail",
+          "offset": 708,
+          "length": 23,
+          "expected": "single-no-checksum.tail.expected.bin",
+          "sha256": "cd47369700a5ef4a446cc5e26169e10b73c9edda011cc17559b256c065a75fef"
+        }
+      ]
+    },
+    {
+      "archive": "multi-no-checksum.zst",
+      "archive_sha256": "df07bab2689d97e36adeaafa49832d1f560402292c04c67ca08fe70bd6724aff",
+      "source": "multi-no-checksum.bin",
+      "source_bytes": 2969,
+      "source_sha256": "fd387a413e8867382f104e4147f0ce9c25fbea7149556c13274c670e919eaa9c",
+      "checksum": false,
+      "frames": [
+        {
+          "compressed_bytes": 592,
+          "decompressed_bytes": 1024
+        },
+        {
+          "compressed_bytes": 592,
+          "decompressed_bytes": 1024
+        },
+        {
+          "compressed_bytes": 581,
+          "decompressed_bytes": 921
+        }
+      ],
+      "verified_ranges": [
+        {
+          "label": "cross-frame",
+          "offset": 997,
+          "length": 77,
+          "expected": "multi-no-checksum.cross-frame.expected.bin",
+          "sha256": "21020436bc5ff5365e586502accfdc6fc7ff1f810831bb4a7eee94994a0d20e8"
+        },
+        {
+          "label": "tail",
+          "offset": 2940,
+          "length": 29,
+          "expected": "multi-no-checksum.tail.expected.bin",
+          "sha256": "b2230dff2344d493b89dc4cdc5b0f50822639dcdc24c53d8384155477cf5260c"
+        }
+      ]
+    },
+    {
+      "archive": "short-tail-checksum.zst",
+      "archive_sha256": "940ed2302befbb2f1b3c4fff3d8c01175357c48e19cafff79c30047ff2079f66",
+      "source": "short-tail-checksum.bin",
+      "source_bytes": 2067,
+      "source_sha256": "987d363aebd841a2b2a3c43cc9f3357060b45a230d22e7d26667d3d4800094d7",
+      "checksum": true,
+      "frames": [
+        {
+          "compressed_bytes": 592,
+          "decompressed_bytes": 1024
+        },
+        {
+          "compressed_bytes": 592,
+          "decompressed_bytes": 1024
+        },
+        {
+          "compressed_bytes": 28,
+          "decompressed_bytes": 19
+        }
+      ],
+      "verified_ranges": [
+        {
+          "label": "cross-frame",
+          "offset": 997,
+          "length": 77,
+          "expected": "short-tail-checksum.cross-frame.expected.bin",
+          "sha256": "21020436bc5ff5365e586502accfdc6fc7ff1f810831bb4a7eee94994a0d20e8"
+        },
+        {
+          "label": "tail",
+          "offset": 2038,
+          "length": 29,
+          "expected": "short-tail-checksum.tail.expected.bin",
+          "sha256": "d10cf08ab80fba31f17e2eb6ab1e659680faf3d7355f83b53c9732a1d70a9d8d"
+        },
+        {
+          "label": "tail-frame",
+          "offset": 2048,
+          "length": 19,
+          "expected": "short-tail-checksum.tail-frame.expected.bin",
+          "sha256": "bbdde9325b8b8b7af68f9f7980e06b66475c2d60f8206f114494985de8097824"
+        }
+      ]
+    }
+  ]
+}
