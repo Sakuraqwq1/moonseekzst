@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+from random import Random
 import shutil
 import struct
 import subprocess
@@ -201,6 +202,29 @@ class Acceptance:
                      target=target, direction="library-to-standard-zstd")
         print(f"{target}: 7 upstream ranges, 1 reverse upstream range and 1 full zstd decode passed", flush=True)
 
+    def differential_matrix(self, target):
+        for frame_size in (17, 255, 1024):
+            source = self.work / f"matrix-{target}-{frame_size}.bin"
+            raw = Random(frame_size).randbytes(3 * frame_size - 2)
+            source.write_bytes(raw)
+            offset, length = frame_size - 3, 8
+            expected = raw[offset:offset + length]
+            for checksums in (0, 1):
+                upstream = self.work / f"matrix-{target}-{frame_size}-{checksums}.zst"
+                self.run(self.reference_tool, "pack", source, upstream, frame_size, checksums)
+                result = self.driver(target, "read", upstream.read_bytes(), offset, length)
+                self.compare(self.successful_bytes(result, "read"), expected,
+                             target=target, direction="matrix-upstream-to-library",
+                             frame_size=frame_size, checksums=bool(checksums))
+            generated = self.work / f"matrix-library-{target}-{frame_size}.zst"
+            result = self.driver(target, "pack", raw, frame_size)
+            generated.write_bytes(self.successful_bytes(result, "pack"))
+            output = self.work / f"matrix-reference-output-{target}-{frame_size}.bin"
+            self.run(self.reference_tool, "range", generated, output, offset, length)
+            self.compare(output.read_bytes(), expected,
+                         target=target, direction="matrix-library-to-upstream", frame_size=frame_size)
+        print(f"{target}: 9 generated upstream comparisons passed", flush=True)
+
     def negative_fixtures(self, target, cases):
         for case in cases:
             case_id = case["id"]
@@ -385,6 +409,7 @@ def main():
         for target in TARGETS:
             acceptance.test(target)
             acceptance.upstream_interop(target, positives)
+            acceptance.differential_matrix(target)
             acceptance.negative_fixtures(target, negatives)
         file_case = next(case for case in positives if case["archive"] == "multi-no-checksum.zst")
         acceptance.file_cli(file_case, negatives)
