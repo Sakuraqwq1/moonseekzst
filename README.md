@@ -63,4 +63,8 @@ python tools/acceptance.py --work-dir "$env:TEMP/moonseekzst-acceptance"
 
 原生 CLI 对三帧归档提取 `[1040, 1072)` 时，实际文件读取为 `(1797, 9)`、`(1765, 32)`、`(592, 592)`。三个元组依次是尾部、表头与表项、命中的第二帧。跨帧提取 `[997, 1074)` 只多读一个命中帧。每组结果均与原文逐字节相同。
 
+## 按需读取基准
+
+运行 `python tools/benchmark_reads.py --work-dir ./bench-output`，需要 Python 3.9+ 和 MoonBit。脚本用固定种子生成 16 MiB 合成数据，对三种帧长提取同一段 91 字节跨帧切片，验证输出并统计尾部、索引及命中帧的实际读取量。一次 Windows 本机复跑中，64 KiB、256 KiB 与 1 MiB 帧分别读取归档的 0.800%、3.130% 与 12.501%。脚本将本次结果写入 JSON。
+
 参见 [版本记录](CHANGELOG.md)、[许可证](LICENSE) 和 [第三方来源](DEPENDENCIES.md)。
