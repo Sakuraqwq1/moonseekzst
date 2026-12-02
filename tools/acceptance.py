@@ -93,7 +93,10 @@ class Acceptance:
         self.negative = options.support / "negative-fixtures"
         exe = "reference-tool.exe" if os.name == "nt" else "reference-tool"
         self.reference_tool = options.reference_tool or self.reference / "_build" / exe
-        self.results = {"commands": [], "unit_tests": [], "comparisons": [], "negative_cases": [], "file_reads": []}
+        self.results = {
+            "commands": [], "unit_tests": [], "comparisons": [],
+            "negative_cases": [], "file_reads": [], "cli_indexes": [],
+        }
 
     def run(self, *args, expect_failure=False, cwd=None):
         command = [str(arg) for arg in args]
@@ -303,7 +306,7 @@ class Acceptance:
                      target="native", direction="file-cli-sparse-offset", compressed_offset=position)
         print("native file CLI: read beyond a 4 GiB compressed file offset", flush=True)
 
-    def file_cli(self, case, negatives):
+    def file_cli(self, case, checked_case, negatives):
         samples = self.reference / "samples"
         archive = samples / case["archive"]
         raw = read_checked(samples / case["source"], case["source_sha256"])
@@ -334,12 +337,22 @@ class Acceptance:
         equal(report["frames"][1]["compressed_offset"], str(sizes[0]), "JSON frame position")
         equal(report["frames"][1]["plain_offset"], "1024", "JSON uncompressed position")
         equal("checksum" in report["frames"][1], False, "JSON omits absent checksum")
-        checked = samples / "short-tail-checksum.zst"
+        checked = samples / checked_case["archive"]
         indexed = json.loads(self.run(*command, "info", checked, "--json").stdout)
         equal(indexed["checksums"], True, "JSON reports checked archive")
+        equal(indexed["frame_count"], len(checked_case["frames"]), "JSON checked frame count")
+        equal(indexed["plain_size"], str(checked_case["source_bytes"]), "JSON checked 64-bit length")
         if not isinstance(indexed["frames"][0]["checksum"], int):
             raise AssertionError("JSON checksum must be an unsigned number")
 
+        for fixture, index in ((case, report), (checked_case, indexed)):
+            equal(type(index["frame_count"]), int, "JSON frame count type")
+            equal(type(index["checksums"]), bool, "JSON checksum flag type")
+            equal(len(index["frames"]), index["frame_count"], "JSON frame array length")
+            self.results["cli_indexes"].append(dict(
+                archive=fixture["archive"], frame_count=index["frame_count"],
+                plain_size=index["plain_size"], checksums=index["checksums"],
+            ))
 
         verified = self.run(*command, "verify", archive, "--trace-reads")
         assert_reads(verified, index_reads + [(0, sizes[0]), (sizes[0], sizes[1]),
@@ -354,6 +367,16 @@ class Acceptance:
         result = self.run(*command, "verify", damaged_path, expect_failure=True)
         if b"InvalidFrame: frame 1" not in result.stderr:
             raise AssertionError("verify did not locate the damaged frame")
+        match = re.search(rb"(?m)^verify: InvalidFrame: frame ([0-9]+):", result.stderr)
+        if match is None:
+            raise AssertionError(f"Missing verify frame diagnostic: {result.stderr!r}")
+        frame_index = int(match[1])
+        equal(frame_index, 1, "verify damaged frame index")
+        self.results["cli_verify_failure"] = dict(
+            archive=damaged_path.name, returncode=result.returncode, frame_index=frame_index,
+            error=result.stderr.decode("utf-8").strip(),
+        )
+        print(f"native file CLI: JSON indexes passed; verify rejected frame {frame_index}", flush=True)
 
         partial = self.work / "partial-extract.bin"
         failed = self.run(*command, "extract", damaged_path, 0, 1025, partial, expect_failure=True)
@@ -440,7 +463,8 @@ def main():
             acceptance.differential_matrix(target)
             acceptance.negative_fixtures(target, negatives)
         file_case = next(case for case in positives if case["archive"] == "multi-no-checksum.zst")
-        acceptance.file_cli(file_case, negatives)
+        checked_case = next(case for case in positives if case["archive"] == "short-tail-checksum.zst")
+        acceptance.file_cli(file_case, checked_case, negatives)
         acceptance.large_offset_cli()
         if sys.platform.startswith("linux"):
             acceptance.sparse_file_cli()
