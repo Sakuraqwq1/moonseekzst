@@ -77,4 +77,4 @@ python tools/acceptance.py --work-dir "$env:TEMP/moonseekzst-acceptance"
 
 运行 `python tools/benchmark_reads.py --work-dir ./bench-output`，需要 Python 3.9+ 和 MoonBit。脚本用固定种子生成 16 MiB 合成数据，对三种帧长提取同一段 91 字节跨帧切片，验证输出并统计尾部、索引及命中帧的实际读取量。一次 Windows 本机复跑中，64 KiB、256 KiB 与 1 MiB 帧分别读取归档的 0.800%、3.130% 与 12.501%。脚本将本次结果写入 JSON。
 
-参见 [版本记录](CHANGELOG.md)、[许可证](LICENSE) 和 [第三方来源](DEPENDENCIES.md)。
+参见 [归档格式](docs/format.md)、[读写设计](docs/design.md)、[版本记录](CHANGELOG.md)、[许可证](LICENSE) 和 [第三方来源](DEPENDENCIES.md)。
