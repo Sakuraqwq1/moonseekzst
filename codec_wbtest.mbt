@@ -55,7 +55,11 @@ test "verify checks frames outside the extracted range and reports the failing e
   valid.verify()
   guard valid.frame(1) is Some(second) else { fail("missing second frame") }
   let broken = Bytes::makei(clean.length(), i => {
-    if i == second.compressed_offset.to_int() { 0 } else { clean[i] }
+    if i == second.compressed_offset.to_int() {
+      0
+    } else {
+      clean[i]
+    }
   })
   let archive = Archive::open(Source::from_bytes(broken))
   assert_eq(archive.read_range(0L, 4), b"abcd")

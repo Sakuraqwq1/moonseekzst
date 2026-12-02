@@ -62,18 +62,18 @@ fn info(input : String, trace : Bool) -> Unit raise {
 ///|
 #derive(@json.ToJson)
 priv struct JsonFrame {
-  index : Int
+  index : Int32
   compressed_offset : String
-  compressed_size : UInt
+  compressed_size : UInt32
   plain_offset : String
-  plain_size : UInt
-  checksum : UInt?
+  plain_size : UInt32
+  checksum : UInt32?
 }
 
 ///|
 #derive(@json.ToJson)
 priv struct JsonArchive {
-  frame_count : Int
+  frame_count : Int32
   plain_size : String
   checksums : Bool
   frames : Array[JsonFrame]
