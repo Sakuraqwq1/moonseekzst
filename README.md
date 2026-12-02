@@ -23,6 +23,16 @@ fn demo(input : Bytes) -> Bytes raise @seek.ArchiveError {
 - `read_range` 的起点是零基 `Int64` 原文偏移，长度用 `Int32`。读取时检查单帧边界、输出上限、实际解压长度和索引校验和。样机的 `Archive::extract` 仍可传入自定义解码器。
 - 写入默认每帧 1 MiB，可指定 1 字节至 32 MiB。索引默认最多 100 万项，读取默认每个命中帧的压缩和解压长度各不超过 64 MiB。内存归档与每次提取受 MoonBit `Bytes` 长度限制。
 
+在仓库根目录运行示例：
+
+```sh
+moon run examples/round_trip
+moon run examples/counting_source
+moon run examples/stream_range
+```
+
+三个示例分别演示内存往返、自定义 `Source` 的真实读取统计，以及流式写归档和跨帧提取。
+
 ## 本地文件 CLI
 
 ```powershell
