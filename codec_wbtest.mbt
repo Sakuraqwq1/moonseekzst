@@ -47,3 +47,31 @@ test "formal reader rejects extra frames in an entry and limits frame output" {
     failure(() => smaller.read_range(0L, 1)) is Some(InvalidFrame(0, _)),
   )
 }
+
+///|
+test "verify checks frames outside the extracted range and reports the failing entry" {
+  let clean = compress(b"abcdefgh", frame_size=4)
+  let valid = Archive::open(Source::from_bytes(clean))
+  valid.verify()
+  guard valid.frame(1) is Some(second) else { fail("missing second frame") }
+  let broken = Bytes::makei(clean.length(), i => {
+    if i == second.compressed_offset.to_int() { 0 } else { clean[i] }
+  })
+  let archive = Archive::open(Source::from_bytes(broken))
+  assert_eq(archive.read_range(0L, 4), b"abcd")
+  assert_true(failure(() => archive.verify()) is Some(InvalidFrame(1, _)))
+}
+
+///|
+test "verify accepts empty and skippable frames and checks optional index checksums" {
+  let raw = b"data"
+  let skipped = @zstd.skippable_frame(1, b"metadata"[:])
+  let empty = @zstd.compress(b""[:])
+  let payload = @zstd.compress(raw[:])
+  let checked = pack_frames([(skipped, b""), (empty, b""), (payload, raw)])
+  Archive::open(Source::from_bytes(checked)).verify()
+  Archive::open(Source::from_bytes(compress(b""))).verify()
+  let mismatch = pack_frames([(payload, b"date")])
+  let archive = Archive::open(Source::from_bytes(mismatch))
+  assert_true(failure(() => archive.verify()) is Some(ChecksumMismatch(0)))
+}

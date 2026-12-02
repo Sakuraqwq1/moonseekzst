@@ -8,6 +8,7 @@ let usage =
   #|Usage:
   #|  moonseekzst pack INPUT OUTPUT [FRAME_SIZE] [--no-checksum]
   #|  moonseekzst info ARCHIVE [--trace-reads]
+  #|  moonseekzst verify ARCHIVE [--trace-reads]
   #|  moonseekzst extract ARCHIVE OFFSET LENGTH OUTPUT [--trace-reads]
   #|Offsets are zero-based bytes in the uncompressed input.
 
@@ -59,6 +60,19 @@ fn info(input : String, trace : Bool) -> Unit raise {
 }
 
 ///|
+fn verify(input : String, trace : Bool) -> Unit raise {
+  with_input(input, trace, source => {
+    let archive = open(source)
+    archive.verify() catch {
+      error => raise CliError("verify: \{error.describe()}")
+    }
+    println(
+      "verified frames \{archive.frame_count()} plain_bytes \{archive.plain_size()} checksums \{archive.has_checksums()}",
+    )
+  })
+}
+
+///|
 fn extract(
   input : String,
   start : String,
@@ -83,6 +97,8 @@ fn run(args : Array[String]) -> Unit raise {
     [_, "pack", input, output, .. options] => pack(input, output, options)
     [_, "info", input] => info(input, false)
     [_, "info", input, "--trace-reads"] => info(input, true)
+    [_, "verify", input] => verify(input, false)
+    [_, "verify", input, "--trace-reads"] => verify(input, true)
     [_, "extract", input, offset, count, output] =>
       extract(input, offset, count, output, false)
     [_, "extract", input, offset, count, output, "--trace-reads"] =>

@@ -32,6 +32,17 @@ pub fn Archive::read_range(
 }
 
 ///|
+/// Validate the payload and optional checksum of every indexed frame.
+pub fn Archive::verify(
+  self : Archive,
+  max_frame_bytes~ : Int32 = default_frame_limit,
+) -> Unit raise ArchiveError {
+  for i in 0..<self.frames.length() {
+    let _ = self.decode_entry(i, decode_frame, max_frame_bytes)
+  }
+}
+
+///|
 /// Encode one frame at a time and send the frames and final seek table to a sink.
 /// The caller is responsible for discarding an incomplete sink on failure.
 pub fn write_archive(

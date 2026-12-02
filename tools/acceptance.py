@@ -245,6 +245,20 @@ class Acceptance:
         if f"frames 3 plain_bytes {len(raw)} checksums false".encode() not in info.stdout:
             raise AssertionError(f"Wrong info output: {info.stdout!r}")
 
+        verified = self.run(*command, "verify", archive, "--trace-reads")
+        assert_reads(verified, index_reads + [(0, sizes[0]), (sizes[0], sizes[1]),
+                     (sizes[0] + sizes[1], sizes[2])], "verify")
+        if b"verified frames 3" not in verified.stdout:
+            raise AssertionError("verify did not report all frames")
+        damaged_payload = bytearray(archive.read_bytes())
+        damaged_payload[sizes[0]] ^= 1
+        damaged_path = self.work / "bad-second-frame.zst"
+        damaged_path.write_bytes(damaged_payload)
+        self.run(*command, "info", damaged_path)
+        result = self.run(*command, "verify", damaged_path, expect_failure=True)
+        if b"InvalidFrame: frame 1" not in result.stderr:
+            raise AssertionError("verify did not locate the damaged frame")
+
         for offset, length, hit_reads in (
             (1040, 32, [(sizes[0], sizes[1])]),
             (997, 77, [(0, sizes[0]), (sizes[0], sizes[1])]),

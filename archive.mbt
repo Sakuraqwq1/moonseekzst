@@ -250,6 +250,38 @@ fn Archive::first_frame_after(self : Archive, offset : Int64) -> Int32 {
 }
 
 ///|
+fn Archive::decode_entry(
+  self : Archive,
+  i : Int32,
+  decode : (BytesView, Int32) -> Bytes raise,
+  max_frame_bytes : Int32,
+) -> Bytes raise ArchiveError {
+  let frame = self.frames[i]
+  let entry = frame.entry
+  guard entry.compressed_size.to_int64() <= max_frame_bytes.to_int64() &&
+    entry.plain_size.to_int64() <= max_frame_bytes.to_int64() else {
+    raise LimitExceeded("selected frame exceeds the configured byte limit")
+  }
+  let compressed = self.source.read(
+    frame.compressed_offset,
+    entry.compressed_size.to_int64().to_int(),
+  )
+  let plain = decode(compressed[:], entry.plain_size.to_int64().to_int()) catch {
+    err => raise InvalidFrame(i, err.to_string())
+  }
+  guard plain.length().to_int64() == entry.plain_size.to_int64() else {
+    raise InvalidFrame(
+      i,
+      "decoded size disagrees with the index: expected \{entry.plain_size}, got \{plain.length()}",
+    )
+  }
+  if entry.checksum is Some(digest) && checksum32(plain[:]) != digest {
+    raise ChecksumMismatch(i)
+  }
+  plain
+}
+
+///|
 /// The decoder must consume exactly one frame and honor the given output bound.
 pub fn Archive::extract(
   self : Archive,
@@ -279,26 +311,7 @@ pub fn Archive::extract(
     if entry.plain_size == 0U {
       continue
     }
-    guard entry.compressed_size.to_int64() <= max_frame_bytes.to_int64() &&
-      entry.plain_size.to_int64() <= max_frame_bytes.to_int64() else {
-      raise LimitExceeded("selected frame exceeds the configured byte limit")
-    }
-    let compressed = self.source.read(
-      frame.compressed_offset,
-      entry.compressed_size.to_int64().to_int(),
-    )
-    let plain = decode(compressed[:], entry.plain_size.to_int64().to_int()) catch {
-      err => raise InvalidFrame(i, err.to_string())
-    }
-    guard plain.length().to_int64() == entry.plain_size.to_int64() else {
-      raise InvalidFrame(
-        i,
-        "decoded size disagrees with the index: expected \{entry.plain_size}, got \{plain.length()}",
-      )
-    }
-    if entry.checksum is Some(digest) && checksum32(plain[:]) != digest {
-      raise ChecksumMismatch(i)
-    }
+    let plain = self.decode_entry(i, decode, max_frame_bytes)
     let start_in_frame = (offset.max(plain_start) - plain_start).to_int()
     let end_in_frame = (end - plain_start)
       .min(plain.length().to_int64())
