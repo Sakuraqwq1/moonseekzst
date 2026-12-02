@@ -275,6 +275,34 @@ class Acceptance:
                          target="native", direction="file-cli-large-offset", offset=offset)
         print("native file CLI: actual on-disk archive crosses the 4 GiB logical boundary", flush=True)
 
+    def sparse_file_cli(self):
+        # Holes model the unused data of two legal Zstd skippable frames.
+        # The actual compressed frame starts beyond the 32-bit seek limit.
+        skip_sizes = (1 << 31, (1 << 31) + 123)
+        payload = b"sample beyond the 32-bit compressed file offset"
+        source = self.work / "sparse payload.bin"
+        source.write_bytes(payload)
+        frame = self.run(self.zstd, "-c", source).stdout
+        archive = self.work / "compression offset.zst"
+        with archive.open("wb") as output:
+            for size in skip_sizes:
+                output.write(struct.pack("<II", 0x184D2A50, size - 8))
+                output.seek(size - 8, os.SEEK_CUR)
+            output.write(frame)
+            table = b"".join(struct.pack("<II", size, 0) for size in skip_sizes)
+            table += struct.pack("<IIIBI", len(frame), len(payload), 3, 0, 0x8F92EAB1)
+            output.write(struct.pack("<II", 0x184D2A5E, len(table)))
+            output.write(table)
+        position = sum(skip_sizes)
+        output = self.work / "sparse output.bin"
+        command = self.moon_command("run", "native", "cmd/moonseekzst", "--")
+        result = self.run(*command, "extract", archive, 0, len(payload), output, "--trace-reads")
+        if f"read {position} {len(frame)}".encode() not in result.stdout:
+            raise AssertionError("CLI did not seek past 4 GiB in the compressed file")
+        self.compare(output.read_bytes(), payload,
+                     target="native", direction="file-cli-sparse-offset", compressed_offset=position)
+        print("native file CLI: read beyond a 4 GiB compressed file offset", flush=True)
+
     def file_cli(self, case, negatives):
         samples = self.reference / "samples"
         archive = samples / case["archive"]
@@ -414,6 +442,8 @@ def main():
         file_case = next(case for case in positives if case["archive"] == "multi-no-checksum.zst")
         acceptance.file_cli(file_case, negatives)
         acceptance.large_offset_cli()
+        if sys.platform.startswith("linux"):
+            acceptance.sparse_file_cli()
     finally:
         (work / "acceptance-results.json").write_text(
             json.dumps(acceptance.results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

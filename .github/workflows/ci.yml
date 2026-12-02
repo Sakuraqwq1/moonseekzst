@@ -36,3 +36,9 @@ jobs:
       - run: moon update
       - run: moon test --target native
       - run: moon test --target wasm-gc
+      - name: Install Zstandard for interoperability tests
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y zstd
+      - name: Verify official interoperability and Linux file I/O
+        if: runner.os == 'Linux'
+        run: python3 tools/acceptance.py --work-dir "$RUNNER_TEMP/moonseekzst"

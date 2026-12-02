@@ -47,7 +47,7 @@ python tools/acceptance.py --work-dir "$env:TEMP/moonseekzst-acceptance"
 
 验收读取既有样本与清单，把构建、命令及结果写入 `--work-dir` 下独立目录。查阅其中的 `acceptance-results.json` 获取完整命令、字节对比哈希、负例失败阶段和真实文件读取记录。
 
-当前验收还生成一份原文超过 4 GiB 的磁盘归档，测试 CLI 跨越及位于 4 GiB 之后的提取。压缩归档本身很小。
+当前验收还生成一份原文超过 4 GiB 的磁盘归档，测试 CLI 跨越及位于 4 GiB 之后的提取。压缩归档本身很小。 Linux CI 另用稀疏归档实测超过 4 GiB 的压缩文件偏移，并验证输出与预期内容相同。
 
 ### v0.1.0 实测 · 2026-12-01
 
