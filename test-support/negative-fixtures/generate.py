@@ -421,21 +421,17 @@ python generate.py
 
 脚本会验证参考 `manifest.json` 中的来源 SHA-256、正常归档的索引结构和帧长，再覆盖生成 `samples/` 中的 8 个 `.zst`、本目录的 `manifest.json` 和本 README。每个异常归档都会做来源逐字节差异检查，清单中的样本 SHA-256 也会重新读取核对。输出不含时间戳，因此同一输入下重复生成的文件内容和哈希一致。
 
-## 主 Agent 如何接入
+## 验证失败阶段
 
-1. 将 `samples/` 和 `manifest.json` 作为 MoonBit 测试输入；不要在测试中修复或重新压缩异常归档。
-2. 对 `expected_behavior.phase == "open"` 的样本，断言打开/初始化 seekable reader 时失败，不得静默接受。
-3. 对第 7、8 项，先允许打开，再按 `trigger` 中给出的 **未压缩原文** 零基偏移和长度发起读取。必须读取整个区间并处理到目标帧尾，再断言 `expected_behavior.observable` 描述的可观察失败。
-4. 具体 MoonBit 错误类型、错误消息和 API 名称由主 Agent 决定；本清单只约定阶段与可观察结果。第 6 项要求实现累计压缩长度与索引起点的严格一致性检查。
-5. 正常归档仍使用 `../reference-fixtures/`；本目录只覆盖负例，不替代正常解压与区间读取测试。
+[`tools/acceptance.py`](../../tools/acceptance.py) 直接读取样本和清单，已在 `native` 和 `wasm-gc` 上验证下表的八项行为。第 1 至 6 项在打开归档时失败。第 7、8 项可以打开，读取原文 `[1024, 2048)` 并解压到第二帧末尾时，分别报告解压长度和索引校验和错误。验收脚本在两个后端分别核对失败阶段和错误消息。
 
-字节位置均为从文件开头计算的零基偏移，`end_exclusive` 为开区间末端；多字节整数均为小端。第 7、8 项的触发偏移则是解压后原文的零基偏移，不是压缩文件偏移。
+表中的修改位置是从压缩文件开头计算的零基偏移。第 7、8 项的读取位置以解压后的原文为准，`end_exclusive` 表示不含末尾。多字节整数使用小端字节序。
 
 | # | 文件 | 修改字段及文件偏移 | 触发条件 | 预期行为 |
 |---|---|---|---|---|
 {table}
 
-格式依据：[Seekable Zstd 格式规范]({SPEC_URL})。预期行为是本项目对合规解码器的测试契约；尚未在 MoonBit 实现上执行。
+归档布局依据 [Seekable Zstd 格式规范]({SPEC_URL})。正常归档和切片见 [`reference-fixtures`](../reference-fixtures/)。
 """
 
 
@@ -491,7 +487,7 @@ def main():
         data = (SAMPLES / case["file"]).read_bytes()
         if len(data) != case["archive_bytes"] or sha256(data) != case["sha256"]:
             raise ValueError(f"manifest verification failed: {case['file']}")
-    print("Verified 8 single-fault samples and manifest hashes; MoonBit behavior remains to be tested.")
+    print("Verified 8 single-fault samples and manifest hashes. See tools/acceptance.py for runtime checks.")
 
 
 if __name__ == "__main__":
