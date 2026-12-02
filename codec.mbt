@@ -32,6 +32,19 @@ pub fn Archive::read_range(
 }
 
 ///|
+/// Stream [offset, offset + length) to the sink, one verified frame at a time.
+/// Bytes already accepted by the sink remain written if a later frame fails.
+pub fn Archive::read_range_to(
+  self : Archive,
+  offset : Int64,
+  length : Int64,
+  write : (BytesView) -> Unit raise ArchiveError,
+  max_frame_bytes~ : Int32 = default_frame_limit,
+) -> Unit raise ArchiveError {
+  self.extract_to(offset, length, decode_frame, max_frame_bytes, write)
+}
+
+///|
 /// Validate the payload and optional checksum of every indexed frame.
 pub fn Archive::verify(
   self : Archive,

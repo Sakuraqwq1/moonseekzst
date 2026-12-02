@@ -19,6 +19,7 @@ fn demo(input : Bytes) -> Bytes raise @seek.ArchiveError {
 - `compress` 写出内存归档。`write_archive` 从 `Source` 按帧读取，逐帧写给调用方提供的 sink，末尾写 Seek Table。source 和 sink 由调用方管理。
 - `Source::new` 接收 `Int64` 文件大小和精确读取回调。一次操作内，数据源应保持内容稳定。
 - `Archive::open` 支持有或无校验和的索引。`frame_count`、`plain_size`、`has_checksums` 和 `frame` 可查询索引。
+- `read_range_to` 用 64 位长度把每帧切片依次写给调用方，适合大区间。Windows Native CLI 的 `extract` 使用该入口。调用方负责在失败后处理部分输出。
 - `read_range` 的起点是零基 `Int64` 原文偏移，长度用 `Int32`。读取时检查单帧边界、输出上限、实际解压长度和索引校验和。样机的 `Archive::extract` 仍可传入自定义解码器。
 - 写入默认每帧 1 MiB，可指定 1 字节至 32 MiB。索引默认最多 100 万项，读取默认每个命中帧的压缩和解压长度各不超过 64 MiB。内存归档与每次提取受 MoonBit `Bytes` 长度限制。
 

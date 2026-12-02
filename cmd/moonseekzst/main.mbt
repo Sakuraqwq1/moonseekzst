@@ -81,14 +81,13 @@ fn extract(
   trace : Bool,
 ) -> Unit raise {
   let offset = @string.parse_int64(start[:])
-  let length = @string.parse_int(size[:])
-  let data = with_input(input, trace, source => {
+  let length = @string.parse_int64(size[:])
+  with_input(input, trace, source => {
     let archive = open(source)
-    archive.read_range(offset, length) catch {
-      error => raise CliError("read: \{error.describe()}")
-    }
+    with_output(output, label="read: ", write => {
+      archive.read_range_to(offset, length, chunk => write(chunk.to_owned()))
+    })
   })
-  with_output(output, write => write(data))
 }
 
 ///|

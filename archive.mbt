@@ -290,17 +290,32 @@ pub fn Archive::extract(
   decode : (BytesView, Int32) -> Bytes raise,
   max_frame_bytes~ : Int32 = default_frame_limit,
 ) -> Bytes raise ArchiveError {
+  let out = @buffer.Buffer()
+  self.extract_to(offset, length.to_int64(), decode, max_frame_bytes, bytes => {
+    out.write_bytes(bytes)
+  })
+  out.to_bytes()
+}
+
+///|
+fn Archive::extract_to(
+  self : Archive,
+  offset : Int64,
+  length : Int64,
+  decode : (BytesView, Int32) -> Bytes raise,
+  max_frame_bytes : Int32,
+  write : (BytesView) -> Unit raise ArchiveError,
+) -> Unit raise ArchiveError {
   guard offset >= 0L &&
     offset <= self.plain_size &&
-    length >= 0 &&
-    length.to_int64() <= self.plain_size - offset else {
+    length >= 0L &&
+    length <= self.plain_size - offset else {
     raise InvalidRange
   }
-  if length == 0 {
-    return b""
+  if length == 0L {
+    return
   }
-  let end = offset + length.to_int64()
-  let out = @buffer.Buffer()
+  let end = offset + length
   for i in self.first_frame_after(offset)..<self.frames.length() {
     let frame = self.frames[i]
     let plain_start = frame.plain_offset
@@ -316,9 +331,8 @@ pub fn Archive::extract(
     let end_in_frame = (end - plain_start)
       .min(plain.length().to_int64())
       .to_int()
-    out.write_bytes(plain[start_in_frame:end_in_frame])
+    write(plain[start_in_frame:end_in_frame])
   }
-  out.to_bytes()
 }
 
 ///|

@@ -68,6 +68,7 @@ fn[T] with_input(
 fn with_output(
   path : String,
   run : ((Bytes) -> Unit raise @seek.ArchiveError) -> Unit raise @seek.ArchiveError,
+  label~ : String = "",
 ) -> Unit raise CliError {
   let name = c_string(path)
   let file = file_open(name, true)
@@ -82,7 +83,7 @@ fn with_output(
     error => {
       let _ = file_close(file)
       file_remove(name)
-      raise CliError(error.describe())
+      raise CliError(label + error.describe())
     }
   }
   guard file_close(file) else {

@@ -75,3 +75,27 @@ test "verify accepts empty and skippable frames and checks optional index checks
   let archive = Archive::open(Source::from_bytes(mismatch))
   assert_true(failure(() => archive.verify()) is Some(ChecksumMismatch(0)))
 }
+
+///|
+test "streaming extraction emits frame slices and propagates sink failure" {
+  let raw = b"abcdefghijklmnop"
+  let archive = Archive::open(Source::from_bytes(compress(raw, frame_size=4)))
+  let slices : Array[Bytes] = []
+  archive.read_range_to(3L, 10L, chunk => slices.push(chunk.to_owned()))
+  assert_eq(slices, [b"d", b"efgh", b"ijkl", b"m"])
+  archive.read_range_to(16L, 0L, chunk => slices.push(chunk.to_owned()))
+  assert_eq(slices.length(), 4)
+  assert_true(
+    failure(() => archive.read_range_to(3L, 0x7fff_ffff_ffff_ffffL, _ => ()))
+    is Some(InvalidRange),
+  )
+  let attempts = Ref(0)
+  let error = failure(() => {
+    archive.read_range_to(3L, 10L, _ => {
+      attempts.val += 1
+      raise SinkError("interrupt")
+    })
+  })
+  assert_true(error is Some(SinkError("interrupt")))
+  assert_eq(attempts.val, 1)
+}

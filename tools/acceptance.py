@@ -259,6 +259,11 @@ class Acceptance:
         if b"InvalidFrame: frame 1" not in result.stderr:
             raise AssertionError("verify did not locate the damaged frame")
 
+        partial = self.work / "partial-extract.bin"
+        failed = self.run(*command, "extract", damaged_path, 0, 1025, partial, expect_failure=True)
+        if partial.exists() or b"InvalidFrame: frame 1" not in failed.stderr:
+            raise AssertionError("streamed extraction did not remove partial output after a late error")
+
         for offset, length, hit_reads in (
             (1040, 32, [(sizes[0], sizes[1])]),
             (997, 77, [(0, sizes[0]), (sizes[0], sizes[1])]),
