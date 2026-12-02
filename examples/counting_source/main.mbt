@@ -16,7 +16,9 @@ fn main {
     println("Reading plaintext [5, 7):")
     let result = archive.read_range(5L, 2)
     println("Recovered: \{@utf8.decode_lossy(result[:])}")
-    println("Total: \{reads.val} reads, \{bytes_read.val} of \{packed.length()} archive bytes")
+    println(
+      "Total: \{reads.val} reads, \{bytes_read.val} of \{packed.length()} archive bytes",
+    )
   } catch {
     error => abort(error.describe())
   }
