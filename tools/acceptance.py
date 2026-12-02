@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from tempfile import mkdtemp
@@ -221,6 +222,35 @@ class Acceptance:
             ))
         print(f"{target}: 8 negative cases passed (6 open, 2 read)", flush=True)
 
+    def large_offset_cli(self):
+        frame_bytes = 1024 * 1024
+        leading_frames = 4095
+        frames = []
+        for value in b"ABC":
+            input_path = self.work / f"large-offset-{value}.bin"
+            input_path.write_bytes(bytes([value]) * frame_bytes)
+            frames.append(self.run(self.zstd, "-c", input_path).stdout)
+        first, second, third = frames
+        entries = [len(first)] * leading_frames + [len(second), len(third)]
+        table = b"".join(struct.pack("<II", size, frame_bytes) for size in entries)
+        table += struct.pack("<IBI", len(entries), 0, 0x8F92EAB1)
+        archive = self.work / "large-logical-offset.zst"
+        with archive.open("wb") as output:
+            for _ in range(leading_frames):
+                output.write(first)
+            output.write(second)
+            output.write(third)
+            output.write(struct.pack("<II", 0x184D2A5E, len(table)))
+            output.write(table)
+        command = self.moon_command("run", "native", "cmd/moonseekzst", "--")
+        edge = 1 << 32
+        for offset, expected in ((edge - 16, b"B" * 16 + b"C" * 17), (edge + 11, b"C" * 33)):
+            output = self.work / f"large-offset-output-{offset}.bin"
+            self.run(*command, "extract", archive, offset, len(expected), output)
+            self.compare(output.read_bytes(), expected,
+                         target="native", direction="file-cli-large-offset", offset=offset)
+        print("native file CLI: actual on-disk archive crosses the 4 GiB logical boundary", flush=True)
+
     def file_cli(self, case, negatives):
         samples = self.reference / "samples"
         archive = samples / case["archive"]
@@ -358,6 +388,7 @@ def main():
             acceptance.negative_fixtures(target, negatives)
         file_case = next(case for case in positives if case["archive"] == "multi-no-checksum.zst")
         acceptance.file_cli(file_case, negatives)
+        acceptance.large_offset_cli()
     finally:
         (work / "acceptance-results.json").write_text(
             json.dumps(acceptance.results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
