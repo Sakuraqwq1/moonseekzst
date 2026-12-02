@@ -4,7 +4,7 @@ Seekable Zstandard 文件读写和原文字节区间提取库，面向大型日�
 
 ## 用法
 
-发布后可在另一模块运行 `moon add Sakuraqwq1/moonseekzst@0.1.1`。在源码目录可直接构建本模块，依赖为 `gaato/zstd@0.6.0`。
+发布后可在另一模块运行 `moon add Sakuraqwq1/moonseekzst@0.1.2`。在源码目录可直接构建本模块，依赖为 `gaato/zstd@0.6.0`。
 
 在调用方的 MoonBit 包中将 `Sakuraqwq1/moonseekzst` 导入为 `@seek`。
 
@@ -59,7 +59,7 @@ python tools/acceptance.py --work-dir "$env:TEMP/moonseekzst-acceptance"
 
 当前验收还生成一份原文超过 4 GiB 的磁盘归档，测试 CLI 跨越及位于 4 GiB 之后的提取。压缩归档本身很小。 Linux CI 另用稀疏归档实测超过 4 GiB 的压缩文件偏移，并验证输出与预期内容相同。
 
-### v0.1.1 Windows 实测 · 2026-12-02
+### v0.1.2 Windows 实测 · 2026-12-02
 
 | 验证 | native | wasm-gc |
 |---|---:|---:|

@@ -87,7 +87,7 @@ fn assert_range_matches(
   let received = Ref(0L)
   archive.read_range_to(offset.to_int64(), length.to_int64(), slice => {
     received.val += slice.length().to_int64()
-    streamed.write_bytes(slice)
+    streamed.write_bytesview(slice)
   })
   assert_eq(received.val, length.to_int64())
   assert_eq(streamed.to_bytes(), extracted)

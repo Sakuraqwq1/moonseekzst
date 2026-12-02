@@ -1,0 +1,61 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Sakuraqwq1/moonseekzst"
+
+// Values
+pub fn compress(Bytes, frame_size? : Int32, checksums? : Bool) -> Bytes raise ArchiveError
+
+pub fn encode_table(Array[Entry], checksums? : Bool) -> Bytes raise ArchiveError
+
+pub fn pack_frames(Array[(Bytes, Bytes)], checksums? : Bool) -> Bytes raise ArchiveError
+
+pub fn write_archive(Source, (Bytes) -> Unit raise ArchiveError, frame_size? : Int32, checksums? : Bool) -> Unit raise ArchiveError
+
+// Errors
+pub suberror ArchiveError {
+  InvalidIndex(String)
+  InvalidRange
+  InvalidFrame(Int32, String)
+  ChecksumMismatch(Int32)
+  LimitExceeded(String)
+  SourceError(String)
+  SinkError(String)
+}
+pub fn ArchiveError::describe(Self) -> String
+pub fn ArchiveError::sink_error(String) -> Self
+
+// Types and methods
+pub struct Archive {
+  // private fields
+}
+pub fn Archive::extract(Self, Int64, Int32, (BytesView, Int32) -> Bytes raise, max_frame_bytes? : Int32) -> Bytes raise ArchiveError
+pub fn Archive::frame(Self, Int32) -> Frame?
+pub fn Archive::frame_count(Self) -> Int32
+pub fn Archive::has_checksums(Self) -> Bool
+pub fn Archive::open(Source, max_frames? : Int32) -> Self raise ArchiveError
+pub fn Archive::plain_size(Self) -> Int64
+pub fn Archive::read_range(Self, Int64, Int32, max_frame_bytes? : Int32) -> Bytes raise ArchiveError
+pub fn Archive::read_range_to(Self, Int64, Int64, (BytesView) -> Unit raise ArchiveError, max_frame_bytes? : Int32) -> Unit raise ArchiveError
+pub fn Archive::verify(Self, max_frame_bytes? : Int32) -> Unit raise ArchiveError
+
+pub(all) struct Entry {
+  compressed_size : UInt32
+  plain_size : UInt32
+  checksum : UInt32?
+}
+
+pub struct Frame {
+  compressed_offset : Int64
+  plain_offset : Int64
+  entry : Entry
+}
+
+pub struct Source {
+  length : Int64
+  read_at : (Int64, Int32) -> Bytes raise
+}
+pub fn Source::from_bytes(Bytes) -> Self
+pub fn Source::new(Int64, (Int64, Int32) -> Bytes raise) -> Self
+
+// Type aliases
+
+// Traits

@@ -2,8 +2,8 @@
 
 | 组件 | 版本 | 用途与来源 |
 |---|---|---|
-| MoonBit CLI | 0.1.20261117，eb64713 | Windows 本机工具链 |
-| MoonBit 编译器 | v0.10.21+06da1ed44，2026-11-16 | Windows 本机工具链 |
+| MoonBit CLI | 0.1.20261126，ccd306a | Windows 本机工具链 |
+| MoonBit 编译器 | v1.0.0-rc1+3c0520448，2026-11-26 | Windows 本机工具链 |
 | `gaato/zstd` | 0.6.0 | 正式库使用的纯 MoonBit 帧编解码器，[Mooncakes](https://mooncakes.io/docs/gaato/zstd@0.6.0)、[源码](https://github.com/gaato/codecs.mbt) |
 | `gaato/codec`、`gaato/codec_bytes` | 0.1.1、0.1.2 | Mooncakes 索引记录的传递依赖 |
 | Zstandard | 1.5.7 | 以同版源码构建的 Seekable 参考工具已通过双向验收。普通 CLI 已通过完整解压校验。[发布页](https://github.com/facebook/zstd/releases/tag/v1.5.7) |

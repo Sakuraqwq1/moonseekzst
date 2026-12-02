@@ -12,7 +12,7 @@ fn check_written_frames(raw : Bytes, sizes : Array[UInt32]) -> Unit raise {
   assert_eq(table[:4].to_owned(), b"\x5e\x2a\x4d\x18")
   let packed = @buffer.Buffer()
   for chunk in chunks {
-    packed.write_bytes(chunk[:])
+    packed.write_bytesview(chunk[:])
   }
   let archive = Archive::open(Source::from_bytes(packed.to_bytes()))
   assert_eq(archive.frame_count(), sizes.length())
@@ -74,7 +74,7 @@ fn check_writer_matches_compress(checksums : Bool) -> Unit raise {
   let streamed = @buffer.Buffer()
   write_archive(
     Source::from_bytes(raw),
-    chunk => streamed.write_bytes(chunk[:]),
+    chunk => streamed.write_bytesview(chunk[:]),
     frame_size=8,
     checksums~,
   )

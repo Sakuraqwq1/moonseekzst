@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 · 2026-12-02
+
+- 将 `@buffer.Buffer::write_bytes` 迁移为 `write_bytesview`，消除 `moonc v1.0.0-rc1`（`0.1.20261126`）下的废弃告警 `[0020]`，恢复 `moon check --deny-warn` 与双平台 CI 全绿。
+- 补齐并提交各包的 `pkg.generated.mbti` 接口文件。
+
 ## 0.1.1 · 2026-12-02
 
 - 新增 `Archive::verify` 与原生 CLI 的 `verify`，逐帧验证帧边界、解压长度和可选校验和，并报告损坏帧的零基编号。

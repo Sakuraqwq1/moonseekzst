@@ -8,7 +8,7 @@ fn main {
       source,
       chunk => {
         println("Archive sink: \{chunk.length()} bytes")
-        packed.write_bytes(chunk[:])
+        packed.write_bytesview(chunk[:])
       },
       frame_size=4,
     )

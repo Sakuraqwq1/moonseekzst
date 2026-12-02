@@ -108,7 +108,7 @@ pub fn compress(
       guard chunk.length() <= 0x7fffffff - output.length() else {
         raise LimitExceeded("archive is too large for a Bytes value")
       }
-      output.write_bytes(chunk[:])
+      output.write_bytesview(chunk[:])
     },
     frame_size~,
     checksums~,

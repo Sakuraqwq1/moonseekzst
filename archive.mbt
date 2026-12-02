@@ -161,9 +161,9 @@ pub fn pack_frames(
   }
   let out = @buffer.Buffer()
   for pair in frames {
-    out.write_bytes(pair.0[:])
+    out.write_bytesview(pair.0[:])
   }
-  out.write_bytes(table[:])
+  out.write_bytesview(table[:])
   out.to_bytes()
 }
 
@@ -292,7 +292,7 @@ pub fn Archive::extract(
 ) -> Bytes raise ArchiveError {
   let out = @buffer.Buffer()
   self.extract_to(offset, length.to_int64(), decode, max_frame_bytes, bytes => {
-    out.write_bytes(bytes)
+    out.write_bytesview(bytes)
   })
   out.to_bytes()
 }
