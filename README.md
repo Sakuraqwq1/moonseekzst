@@ -31,7 +31,9 @@ moon run --target native cmd/moonseekzst -- info app.zst
 moon run --target native cmd/moonseekzst -- extract app.zst 1001 91 slice.bin --trace-reads
 ```
 
-`pack` 默认写索引校验和，末尾可传 `--no-checksum`。CLI 使用 64 位文件寻址，`--trace-reads` 输出压缩偏移和实际读取长度。`verify` 会逐帧校验归档且不生成解压文件。任意帧损坏时失败并报告帧号。有索引校验和时也会验证。输出路径需可新建。输入和输出文件名支持空格，Windows 复跑覆盖了中文文件名。
+`pack` 默认写索引校验和，末尾可传 `--no-checksum`。CLI 使用 64 位文件寻址，`--trace-reads` 输出压缩偏移和实际读取长度。`info --json` 输出结构化索引；64 位偏移和原文总长以十进制字符串传输，便于精确处理。
+
+`verify` 会逐帧校验归档且不生成解压文件。任意帧损坏时失败并报告帧号。有索引校验和时也会验证。输出路径需可新建。输入和输出文件名支持空格，Windows 复跑覆盖了中文文件名。
 
 ## 干净环境验收
 

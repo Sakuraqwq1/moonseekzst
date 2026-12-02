@@ -245,6 +245,20 @@ class Acceptance:
         if f"frames 3 plain_bytes {len(raw)} checksums false".encode() not in info.stdout:
             raise AssertionError(f"Wrong info output: {info.stdout!r}")
 
+        report = json.loads(self.run(*command, "info", archive, "--json").stdout)
+        equal(report["frame_count"], len(sizes), "JSON frame count")
+        equal(report["plain_size"], str(len(raw)), "JSON 64-bit length")
+        equal(report["checksums"], False, "JSON checksum flag")
+        equal(report["frames"][1]["compressed_offset"], str(sizes[0]), "JSON frame position")
+        equal(report["frames"][1]["plain_offset"], "1024", "JSON uncompressed position")
+        equal("checksum" in report["frames"][1], False, "JSON omits absent checksum")
+        checked = samples / "short-tail-checksum.zst"
+        indexed = json.loads(self.run(*command, "info", checked, "--json").stdout)
+        equal(indexed["checksums"], True, "JSON reports checked archive")
+        if not isinstance(indexed["frames"][0]["checksum"], int):
+            raise AssertionError("JSON checksum must be an unsigned number")
+
+
         verified = self.run(*command, "verify", archive, "--trace-reads")
         assert_reads(verified, index_reads + [(0, sizes[0]), (sizes[0], sizes[1]),
                      (sizes[0] + sizes[1], sizes[2])], "verify")
