@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 · 2026-12-03
+
+- 扩充 GitHub Actions CI 至 Linux / macOS / Windows 三平台，新增三个示例的 `native` / `wasm-gc` 双后端运行验证与 `.mbti` 接口同步检查。
+- 更新 README 状态徽章与安装说明，移除发布前措辞；核心库、CLI 与测试行为相对 0.1.2 无变更。
+
 ## 0.1.2 · 2026-12-02
 
 - 将 `@buffer.Buffer::write_bytes` 迁移为 `write_bytesview`，消除 `moonc v1.0.0-rc1`（`0.1.20261126`）下的废弃告警 `[0020]`，恢复 `moon check --deny-warn` 与双平台 CI 全绿。

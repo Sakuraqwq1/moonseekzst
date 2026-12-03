@@ -1,6 +1,6 @@
 name = "Sakuraqwq1/moonseekzst"
 
-version = "0.1.2"
+version = "0.1.3"
 
 readme = "README.md"
 
