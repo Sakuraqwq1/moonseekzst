@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -16,11 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v5
-      - name: Install MoonBit on Linux
-        if: runner.os == 'Linux'
+      - name: Install MoonBit on Unix
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
@@ -36,11 +40,27 @@ jobs:
       - run: moon update
       - run: moon check --deny-warn
       - run: moon fmt --check
-      - run: moon test --target native
-      - run: moon test --target wasm-gc
+      - name: Check generated interfaces are up to date
+        shell: bash
+        run: |
+          moon info
+          if [ -n "$(git status --porcelain -- '*.mbti')" ]; then
+            echo "::error::generated .mbti interfaces are stale; run 'moon info' and commit"
+            git --no-pager diff -- '*.mbti'
+            exit 1
+          fi
+      - run: moon test --target native --deny-warn
+      - run: moon test --target wasm-gc --deny-warn
+      - name: Run examples (native and wasm-gc)
+        shell: bash
+        run: |
+          for ex in examples/round_trip examples/counting_source examples/stream_range; do
+            moon run --target native "$ex"
+            moon run --target wasm-gc "$ex"
+          done
       - name: Install Zstandard for interoperability tests
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y zstd
+        run: sudo apt-get update && sudo apt-get install -y zstd
       - name: Verify official interoperability and Linux file I/O
         if: runner.os == 'Linux'
         run: python3 tools/acceptance.py --work-dir "$RUNNER_TEMP/moonseekzst"

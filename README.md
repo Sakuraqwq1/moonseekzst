@@ -1,10 +1,14 @@
 # moonseekzst
 
+[![CI](https://github.com/Sakuraqwq1/moonseekzst/actions/workflows/ci.yml/badge.svg)](https://github.com/Sakuraqwq1/moonseekzst/actions/workflows/ci.yml)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-Sakuraqwq1%2Fmoonseekzst-blue)](https://mooncakes.io/docs/Sakuraqwq1/moonseekzst)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green.svg)](LICENSE)
+
 Seekable Zstandard 文件读写和原文字节区间提取库，面向大型日志与二进制归档。打开归档时读取尾部与索引，随后按原文偏移定位命中的独立压缩帧。核心库与帧编解码均为 MoonBit。原生命令行的本地文件适配使用标准文件 I/O。
 
 ## 用法
 
-发布后可在另一模块运行 `moon add Sakuraqwq1/moonseekzst@0.1.2`。在源码目录可直接构建本模块，依赖为 `gaato/zstd@0.6.0`。
+在另一模块中运行 `moon add Sakuraqwq1/moonseekzst` 即可安装使用（完整版本变更见 [CHANGELOG.md](CHANGELOG.md)）。在源码目录可直接构建本模块，依赖为 `gaato/zstd@0.6.0`。
 
 在调用方的 MoonBit 包中将 `Sakuraqwq1/moonseekzst` 导入为 `@seek`。
 
