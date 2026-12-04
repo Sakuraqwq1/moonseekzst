@@ -130,3 +130,33 @@ test "fixed-seed random ranges match plaintext and streamed bytes with checksums
 test "fixed-seed random ranges match plaintext and streamed bytes without checksums" {
   check_randomized_ranges(false)
 }
+
+///|
+priv suberror WriteStopError {
+  StopAtFirstRead
+}
+
+///|
+test "write_archive enforces the 1,000,000 frame limit at the exact boundary" {
+  let rejected_reads = Ref(0)
+  let too_many = Source::new(1_000_001L, (_, _) => {
+    rejected_reads.val += 1
+    b"\x00"
+  })
+  assert_true(
+    failure(() => write_archive(too_many, _ => (), frame_size=1))
+    is Some(LimitExceeded(_)),
+  )
+  assert_eq(rejected_reads.val, 0)
+
+  let exact_reads = Ref(0)
+  let exact_limit = Source::new(1_000_000L, (_, _) => {
+    exact_reads.val += 1
+    raise StopAtFirstRead
+  })
+  assert_true(
+    failure(() => write_archive(exact_limit, _ => (), frame_size=1))
+    is Some(SourceError(_)),
+  )
+  assert_eq(exact_reads.val, 1)
+}

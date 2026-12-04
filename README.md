@@ -21,11 +21,11 @@ fn demo(input : Bytes) -> Bytes raise @seek.ArchiveError {
 ```
 
 - `compress` 写出内存归档。`write_archive` 从 `Source` 按帧读取，逐帧写给调用方提供的 sink，末尾写 Seek Table。source 和 sink 由调用方管理。
-- `Source::new` 接收 `Int64` 文件大小和精确读取回调。一次操作内，数据源应保持内容稳定。
-- `Archive::open` 支持有或无校验和的索引。`frame_count`、`plain_size`、`has_checksums` 和 `frame` 可查询索引。
+- `Source::new` 接收 `Int64` 文件大小和同步读取回调（返回请求的 `Bytes`）。一次操作内，数据源应保持内容稳定。在浏览器 `wasm-gc` 环境下接入异步 `fetch` Range 请求时，可通过预取缓存 / 异步桥接（或在 Web Worker 中做同步 Range 读取）向该同步回调供数。
+- `Archive::open` 仅读取尾部 9 字节 footer 与完整 Seek Table 表头及表项（不读取数据帧），支持有或无校验和的索引；`frame_count`、`plain_size`、`has_checksums` 和 `frame` 可查询索引。随后的 `read_range` / `read_range_to` 仅读取覆盖目标区间的命中压缩帧。
 - `read_range_to` 用 64 位长度把每帧切片依次写给调用方，适合大区间。Windows Native CLI 的 `extract` 使用该入口。调用方负责在失败后处理部分输出。
 - `read_range` 的起点是零基 `Int64` 原文偏移，长度用 `Int32`。读取时检查单帧边界、输出上限、实际解压长度和索引校验和。`Archive::extract` 可传入自定义解码器。
-- 写入默认每帧 1 MiB，可指定 1 字节至 32 MiB。索引默认最多 100 万项，读取默认每个命中帧的压缩和解压长度各不超过 64 MiB。内存归档和返回 `Bytes` 的提取受 MoonBit `Bytes` 长度限制。
+- `write_archive` 与 `compress` 默认每帧 1 MiB（可指定 1 字节至 32 MiB），硬性上限为 1,000,000 帧；`Archive::open` 的 `max_frames` 默认 1,000,000（调用方可调），`read_range` / `read_range_to` / `verify` 默认每个命中帧的压缩和解压长度各不超过 64 MiB。低层 `encode_table` 与返回 `Bytes` 的内存归档/提取受 MoonBit `Bytes` 缓冲区长度上限约束。
 
 在仓库根目录运行示例：
 
@@ -47,7 +47,7 @@ moon run --target native cmd/moonseekzst -- extract app.zst 1001 91 slice.bin --
 
 `pack` 默认写索引校验和，末尾可传 `--no-checksum`。CLI 使用 64 位文件寻址，`--trace-reads` 输出压缩偏移和实际读取长度。`info --json` 输出结构化索引；64 位偏移和原文总长以十进制字符串传输，便于精确处理。
 
-`verify` 会逐帧校验归档且不生成解压文件。任意帧损坏时失败并报告帧号。有索引校验和时也会验证。输出路径需可新建。输入和输出文件名支持空格，Windows 复跑覆盖了中文文件名。
+`verify` 会逐帧校验帧边界、Zstd 解码与解压长度，且不生成解压文件；存在索引校验和时一并核对 XXH64 低 32 位（无校验和时，仍可正常解码且长度不变的静默内容篡改不保证能被检出）。帧级失败（`InvalidFrame` / `ChecksumMismatch`）报告零基帧号，读取越界或超限等其它错误不携带帧号。输出路径需可新建。输入和输出文件名支持空格，Windows 复跑覆盖了中文文件名。
 
 ## 干净环境验收
 

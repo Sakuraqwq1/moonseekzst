@@ -13,6 +13,7 @@ import struct
 import subprocess
 import sys
 from tempfile import mkdtemp
+import time
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,6 +106,19 @@ class Acceptance:
         result = subprocess.run(
             command, cwd=cwd or self.project, env=self.env, capture_output=True, timeout=240,
         )
+        if os.name == "nt":
+            for delay in (4, 8, 12):
+                if (
+                    result.returncode != 0
+                    and b"Failed to spawn command" in result.stderr
+                    and b"os error 5" in result.stderr
+                ):
+                    time.sleep(delay)
+                    result = subprocess.run(
+                        command, cwd=cwd or self.project, env=self.env, capture_output=True, timeout=240,
+                    )
+                else:
+                    break
         record["returncode"] = result.returncode
         if expect_failure != (result.returncode != 0):
             raise RuntimeError(
@@ -151,8 +165,8 @@ class Acceptance:
             raise AssertionError(f"Missing {target} test summary: {output}")
         total, passed, failed = (int(value) for value in matched.groups())
         equal((passed, failed), (total, 0), f"{target} unit test summary")
-        if total == 0:
-            raise AssertionError(f"No {target} tests ran")
+        if total < 32:
+            raise AssertionError(f"Expected at least 32 {target} unit tests, got {total}")
         self.results["unit_tests"].append(dict(target=target, total=total, passed=passed, failed=failed))
         print(f"{target}: {matched[0]}", flush=True)
 
@@ -365,6 +379,7 @@ class Acceptance:
         damaged_path.write_bytes(damaged_payload)
         self.run(*command, "info", damaged_path)
         result = self.run(*command, "verify", damaged_path, expect_failure=True)
+        equal(result.returncode, 1, "verify damaged frame exit code")
         if b"InvalidFrame: frame 1" not in result.stderr:
             raise AssertionError("verify did not locate the damaged frame")
         match = re.search(rb"(?m)^verify: InvalidFrame: frame ([0-9]+):", result.stderr)

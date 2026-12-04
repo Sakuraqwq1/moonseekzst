@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 · 2026-12-04
+
+- 新增 `.gitattributes` 并将全部受跟踪文本文件统一为 LF 行尾，避免 Windows 下打包产物与 Git blob 产生 CRLF 差异。
+- 在 `README.md` 与 `docs/design.md` 中精确界定 `verify` 校验范围（无索引校验和时不保证检出仍可正常解码且长度不变的静默内容篡改）、`Archive::open` 读取整个 Seek Table 的行为、`Source` 同步回调在浏览器 `wasm-gc` 下通过预取缓存/异步桥接接入的方式、各入口帧数上限与 `ArchiveError` 携带零基帧号的变体范围。
+- 加固 `tools/acceptance.py` 回归断言（单测总数要求 `>= 32`，`verify` 篡改第二帧要求退出码恰为 `1` 并保留零基帧号 `1` 断言），并在 `range_boundaries_wbtest.mbt` 补充 `write_archive` 的 `1,000,000` / `1,000,001` 帧数上限精确边界测试。
+
 ## 0.1.3 · 2026-12-03
 
 - 扩充 GitHub Actions CI 至 Linux / macOS / Windows 三平台，新增三个示例的 `native` / `wasm-gc` 双后端运行验证与 `.mbti` 接口同步检查。
